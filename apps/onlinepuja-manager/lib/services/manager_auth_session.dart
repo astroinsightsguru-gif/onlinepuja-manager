@@ -162,6 +162,36 @@ class ManagerAuthSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Refresh the manager JWT token via the backend `/refresh` endpoint.
+  Future<bool> refreshToken() async {
+    try {
+      if (_token == null || _token!.isEmpty) return false;
+      final res = await http.post(
+        Uri.parse('https://onlinepuja.live/api/manager/refresh'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $_token',
+        },
+        body: jsonEncode({'email': _email}),
+      ).timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is Map && decoded['success'] == true) {
+          final newToken = decoded['token']?.toString() ?? '';
+          if (newToken.isNotEmpty) {
+            _token = newToken;
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(_prefToken, _token!);
+            notifyListeners();
+            return true;
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   /// Full executive logout
   Future<void> logout() async {
     _token = null;
