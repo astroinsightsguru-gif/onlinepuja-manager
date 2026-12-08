@@ -21,7 +21,15 @@ class OnlinePujaManagerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => ManagerAuthSession(),
+      create: (_) {
+        final session = ManagerAuthSession();
+        // Wire the API client to the auth session: every request carries the
+        // Bearer token and an expired session is refreshed once, then retried.
+        managerApi.tokenResolver = () => session.token;
+        managerApi.onTokenRefresh = () => session.refreshToken();
+        managerApi.onSessionExpired = () => session.logout();
+        return session;
+      },
       child: MaterialApp(
         title: 'OnlinePuja Manager',
         debugShowCheckedModeBanner: false,
