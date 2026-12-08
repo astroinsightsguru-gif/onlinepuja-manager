@@ -34,13 +34,20 @@ class ApiResult<T> {
 }
 
 /// Thin HTTP client on top of package:http with the legacy auth-header
-/// convention (`Authorization: <token_type> <token>` from SharedPreferences).
+/// convention (`Authorization: <token_type> <token>` from SharedFeatures).
 class ApiClient {
   ApiClient._();
   static final ApiClient instance = ApiClient._();
 
   String? Function() tokenResolver = () => null;
   String? Function() tokenTypeResolver = () => null;
+
+  /// Callback invoked when a 401 is received; should refresh the token and return true
+  /// if a new token was obtained, or false if the user should be logged out.
+  Future<bool> Function()? onTokenRefresh;
+
+  /// Number of automatic retry attempts after a token refresh (default: 1).
+  int maxRefreshRetries = 1;
 
   Map<String, String> headers({bool auth = true}) {
     final langCode = LocaleManager.instance.currentLanguage.value.code;
@@ -61,13 +68,15 @@ class ApiClient {
   }
 
   /// POST and decode JSON; throws [ApiException] on failure.
+  /// Automatically retries once on 401 if [onTokenRefresh] is set.
   Future<dynamic> post(
     String path, {
     Map<String, dynamic>? body,
     bool auth = true,
+    int _retry = 0,
   }) async {
     final url = path.startsWith('http') ? path : '${Env.apiBase}$path';
-    final http.Response response;
+    http.Response response;
     try {
       response = await http
           .post(Uri.parse(url), headers: headers(auth: auth),
@@ -76,15 +85,28 @@ class ApiClient {
     } catch (e) {
       throw ApiException('Network error, please try again.', errors: {'_': e.toString()});
     }
+
+    // Handle 401 with token refresh + retry
+    if (response.statusCode == 401 && auth && _retry < maxRefreshRetries && onTokenRefresh != null) {
+      final refreshed = await onTokenRefresh!();
+      if (refreshed) {
+        return post(path, body: body, auth: auth, _retry: _retry + 1);
+      }
+      // Token could not be refreshed; surface as auth error
+      throw ApiException('Session expired. Please login again.', statusCode: 401);
+    }
+
     return _handle(response);
   }
 
   /// GET and decode JSON; throws [ApiException] on failure.
+  /// Automatically retries once on 401 if [onTokenRefresh] is set.
   Future<dynamic> get(
     String path, {
     Map<String, dynamic>? query,
     Map<String, dynamic>? queryParameters,
     bool auth = true,
+    int _retry = 0,
   }) async {
     final base = path.startsWith('http') ? path : '${Env.apiBase}$path';
     final q = query ?? queryParameters;
@@ -93,7 +115,7 @@ class ApiClient {
             queryParameters: q.map((k, v) => MapEntry(k, v?.toString() ?? '')),
           )
         : Uri.parse(base);
-    final http.Response response;
+    http.Response response;
     try {
       response = await http
           .get(uri, headers: headers(auth: auth))
@@ -101,6 +123,16 @@ class ApiClient {
     } catch (e) {
       throw ApiException('Network error, please try again.', errors: {'_': e.toString()});
     }
+
+    // Handle 401 with token refresh + retry
+    if (response.statusCode == 401 && auth && _retry < maxRefreshRetries && onTokenRefresh != null) {
+      final refreshed = await onTokenRefresh!();
+      if (refreshed) {
+        return get(path, query: query, queryParameters: queryParameters, auth: auth, _retry: _retry + 1);
+      }
+      throw ApiException('Session expired. Please login again.', statusCode: 401);
+    }
+
     return _handle(response);
   }
 
