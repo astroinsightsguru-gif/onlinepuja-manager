@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'services/manager_api_service.dart';
 import 'services/manager_auth_session.dart';
 import 'theme/manager_theme.dart';
 import 'ui/screens/auth/manager_login_screen.dart';
@@ -10,6 +11,9 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const OnlinePujaManagerApp());
 }
+
+/// Shared API service instance for the whole app.
+final ManagerApiService managerApi = ManagerApiService();
 
 class OnlinePujaManagerApp extends StatelessWidget {
   const OnlinePujaManagerApp({super.key});
