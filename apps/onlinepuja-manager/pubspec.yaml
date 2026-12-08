@@ -11,12 +11,16 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  http: ^1.2.0
-  shared_preferences: ^2.3.0
+  op_shared:
+    path: ../shared
+  http: ^1.5.0
+  shared_preferences: ^2.5.3
   provider: ^6.1.2
   cached_network_image: ^3.4.1
   intl: ^0.20.2
   url_launcher: ^6.3.0
+  flutter_callkit_incoming: ^4.1.4
+  connectivity_plus: ^6.0.5
 
 dev_dependencies:
   flutter_test:
