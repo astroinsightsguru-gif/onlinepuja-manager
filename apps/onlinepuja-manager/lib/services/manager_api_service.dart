@@ -121,6 +121,7 @@ class ManagerApiService {
           statusCode: 401);
     }
 
+    if (res.statusCode == 401 && auth) onSessionExpired?.call();
     return _decode(res);
   }
 
@@ -155,6 +156,7 @@ class ManagerApiService {
           statusCode: 401);
     }
 
+    if (res.statusCode == 401 && auth) onSessionExpired?.call();
     return _decode(res);
   }
 
@@ -171,7 +173,14 @@ class ManagerApiService {
     );
   }
 
-  Future<bool> _recoverSession() async {
+  Future<bool>? _refreshInFlight;
+  Future<bool> _recoverSession() {
+    return _refreshInFlight ??= _refreshOnce().whenComplete(() {
+      _refreshInFlight = null;
+    });
+  }
+
+  Future<bool> _refreshOnce() async {
     final refresh = onTokenRefresh;
     if (refresh == null) {
       onSessionExpired?.call();
@@ -300,13 +309,14 @@ class ManagerApiService {
       final res = await post('/growth/run-action',
           body: {'action': action}, timeout: const Duration(seconds: 30));
       if (res is Map<String, dynamic>) {
+        if (res['success'] != true) return 'Action failed: ${res['message'] ?? 'Unknown error'}';
         return res['output']?.toString() ?? 'Executed successfully.';
       }
     } catch (e) {
       if (ManagerEnv.verboseLogging) debugLog('triggerGrowthAction: $e');
       return 'Action could not be dispatched: $e';
     }
-    return 'Action executed.';
+    return 'Action failed: unexpected server response.';
   }
 
   // 6. Broadcast Push Notification
