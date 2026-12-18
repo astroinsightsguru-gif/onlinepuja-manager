@@ -109,31 +109,42 @@ class AppSession extends ChangeNotifier {
   }
 
   /// Continue as a guest devotee (allows full app browsing without phone OTP).
+  ///
+  /// Guest browsing is intentionally anonymous. No fake customer ID, phone
+  /// number, email or wallet balance is created. Guest users must authenticate
+  /// before any personal service, booking, chat, call or payment is allowed.
   Future<void> continueAsGuest() async {
-    user = User(
-      id: 999999,
-      name: 'Guest Devotee',
-      contactNo: '9999999999',
-      email: 'guest@onlinepuja.live',
-      walletAmount: 501.0,
-    );
-    await SessionStore.instance.saveSession(
-      token: 'guest_token_preview',
-      tokenType: 'Bearer',
-      user: user!,
-    );
+    user = null;
+    SessionStore.instance.clearGuest();
+    booted = true;
     notifyListeners();
   }
 
+  /// Verify a guest is not treated as an authenticated customer.
+  bool get isGuest => user == null && booted;
+
   Future<void> deleteAccount() async {
     final uid = user?.id;
-    if (uid != null && uid > 0) {
-      try {
-        await ApiClient.instance.post('/user/delete', body: {'id': uid, 'userId': uid});
-      } catch (e) {
-        debugPrint('deleteAccount api best-effort: $e');
-      }
+    if (uid == null || uid <= 0) {
+      return;
     }
+
+    try {
+      final deleted = await ApiClient.instance.post(
+        '/user/delete',
+        body: {'id': uid, 'userId': uid},
+      );
+
+      if (deleted is Map<String, dynamic> &&
+          deleted['success'] != true &&
+          deleted['status'] != 200) {
+        throw Exception('Server did not confirm account deletion.');
+      }
+    } catch (e) {
+      debugPrint('deleteAccount api error: $e');
+      rethrow;
+    }
+
     await logout();
   }
 
