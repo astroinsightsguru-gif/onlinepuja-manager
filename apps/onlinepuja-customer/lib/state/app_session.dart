@@ -115,7 +115,7 @@ class AppSession extends ChangeNotifier {
   /// before any personal service, booking, chat, call or payment is allowed.
   Future<void> continueAsGuest() async {
     user = null;
-    SessionStore.instance.clearGuest();
+    await SessionStore.instance.clear();
     booted = true;
     notifyListeners();
   }
